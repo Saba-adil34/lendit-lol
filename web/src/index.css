@@ -130,7 +130,7 @@ textarea.input { min-height: 110px; resize: vertical; }
   width: 220px; height: 220px; border-radius: 50%; display: grid; place-items: center; position: relative;
   font: 500 96px/1 var(--serif); letter-spacing: -0.06em; color: var(--forest);
 }
-.pre-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.pre-ring svg.track { position: absolute; inset: 0; transform: rotate(-90deg); }
 .pre-word { position: absolute; bottom: 12vh; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.6; }
 
 /* ============ Nav ============ */
