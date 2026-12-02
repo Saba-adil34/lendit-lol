@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { MagnifyingGlassIcon, SealCheckIcon, MapPinIcon, SparkleIcon, CalendarBlankIcon, CircleNotchIcon, PackageIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon, SealCheckIcon, MapPinIcon, SparkleIcon, CalendarBlankIcon, CircleNotchIcon, PackageIcon, TrashIcon } from '@phosphor-icons/react'
 import * as api from '../lib/api'
 import { CATEGORIES } from '../lib/demo'
 import { addDays, daysBetween, isoDate, pkr, quote } from '../lib/format'
@@ -83,7 +83,7 @@ export default function Browse() {
       </div>
 
       <Sheet open={!!open} onClose={close} label={open?.title ?? 'Item'}>
-        {open && <ItemDetail item={open} onDone={close} />}
+        {open && <ItemDetail item={open} onDone={close} onDeleted={(id) => setItems((x) => x?.filter((i) => i.id !== id) ?? x)} />}
       </Sheet>
     </main>
   )
@@ -119,7 +119,7 @@ function Concierge({ onPick }: { onPick: (p: { reply: string; ids: string[] } | 
 }
 
 /* ---------- item detail + booking ---------- */
-function ItemDetail({ item, onDone }: { item: Item; onDone: () => void }) {
+function ItemDetail({ item, onDone, onDeleted }: { item: Item; onDone: () => void; onDeleted?: (id: string) => void }) {
   const { user, profile, toast } = useApp()
   const nav = useNavigate()
   const today = new Date()
@@ -179,7 +179,18 @@ function ItemDetail({ item, onDone }: { item: Item; onDone: () => void }) {
           <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>The owner confirms first. You pay at pickup; the deposit comes back after return.</p>
         </div>
       )}
-      {mine && <p className="chip" style={{ marginTop: 20 }}>This is your listing</p>}
+      {mine && (
+        <div style={{ marginTop: 20, display: 'grid', gap: 10 }}>
+          <p className="chip" style={{ justifySelf: 'start' }}>This is your listing</p>
+          <button className="btn ghost block" disabled={busy} onClick={async () => {
+            if (!confirm(`Delete “${item.title}”? This can’t be undone.`)) return
+            setBusy(true)
+            try { await api.deleteItem(item); toast('Listing deleted'); onDone(); onDeleted?.(item.id) } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) }
+          }}>
+            <TrashIcon size={18} weight="fill" />Delete listing
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -138,6 +138,24 @@ export async function createItem(
   }
 }
 
+/** Owner deletes their listing (RLS: owner only). Blocked if it has bookings, so history isn't lost. */
+export async function deleteItem(item: Item) {
+  if (DEMO) {
+    const s = load()
+    s.items = s.items.filter((i) => i.id !== item.id)
+    save(s)
+    return
+  }
+  const { error } = await sb().from('items').delete().eq('id', item.id)
+  if (error) {
+    if (error.code === '23503' || /foreign key/i.test(error.message)) throw new Error('This item has bookings, so it can’t be deleted.')
+    throw new Error(error.message)
+  }
+  // clean up the photo files (public URL → storage path)
+  const paths = item.photos.map((u) => u.split('/item-photos/')[1]).filter(Boolean) as string[]
+  if (paths.length) await sb().storage.from('item-photos').remove(paths)
+}
+
 /* ---------------- KYC ---------------- */
 export async function submitKyc(p: { full_name: string; phone: string; area: string; cnic: string; front: File; back: File; selfie: Blob }) {
   if (!CNIC_RE.test(p.cnic)) throw new Error('CNIC format must be #####-#######-#')
