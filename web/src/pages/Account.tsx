@@ -30,7 +30,7 @@ export function SignIn() {
     e.preventDefault()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast('Enter a valid email', true)
     setBusy(true)
-    try { await api.sendCode(email); setStep('code') } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) }
+    try { await api.sendCode(email, params.get('next') || '/verify'); setStep('code') } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) }
   }
   const verify = async (digits: string[]) => {
     setBusy(true)
@@ -71,7 +71,9 @@ export function SignIn() {
           ) : (
             <motion.div key="c" variants={slide} custom={1} initial="enter" animate="center" exit="exit">
               <h1 style={{ fontSize: 42, marginBottom: 8 }}>Check your <em>inbox</em></h1>
-              <p className="muted" style={{ marginBottom: 22 }}>Code sent to <b>{email}</b></p>
+              <p className="muted" style={{ marginBottom: 22 }}>
+                We emailed <b>{email}</b>. {api.DEMO ? 'Enter any 6 digits.' : 'Open the sign-in link on this device. If the email has a 6-digit code instead, enter it here.'}
+              </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
                 {code.map((c, i) => (
                   <motion.input key={i} autoFocus={i === 0} ref={(el) => { boxes.current[i] = el }} className="input" inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} aria-label={`Digit ${i + 1}`}

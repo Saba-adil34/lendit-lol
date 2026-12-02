@@ -45,9 +45,11 @@ const must = <T>(r: { data: T; error: { message: string } | null }) => {
 }
 
 /* ---------------- auth ---------------- */
-export async function sendCode(email: string) {
+/** Sends Supabase's sign-in email. The default template has a link (lands back on `next`);
+ *  if you later add {{ .Token }} to the template, the 6-digit code works too. */
+export async function sendCode(email: string, next = '/verify') {
   if (DEMO) return wait()
-  must(await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: true } }))
+  must(await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + next } }))
 }
 
 export async function verifyCode(email: string, token: string) {
