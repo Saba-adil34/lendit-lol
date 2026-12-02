@@ -63,25 +63,40 @@ export function SignIn() {
           {step === 'email' ? (
             <motion.form key="e" onSubmit={send} variants={slide} custom={-1} initial="enter" animate="center" exit="exit">
               <h1 style={{ fontSize: 42, marginBottom: 8 }}>Welcome to <em>LendIt</em></h1>
-              <p className="muted" style={{ marginBottom: 22 }}>We’ll email you a 6-digit code. No passwords.</p>
+              <p className="muted" style={{ marginBottom: 22 }}>We’ll email you a sign-in link. No passwords.</p>
               <div className="field"><label htmlFor="em">Email</label><input id="em" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></div>
-              <button className="btn block" disabled={busy}>{busy ? <CircleNotchIcon size={18} className="mark-spin" style={{ animationDuration: '.8s' }} /> : <EnvelopeSimpleIcon size={18} weight="fill" />}Send code</button>
+              <button className="btn block" disabled={busy}>{busy ? <CircleNotchIcon size={18} className="mark-spin" style={{ animationDuration: '.8s' }} /> : <EnvelopeSimpleIcon size={18} weight="fill" />}Send sign-in link</button>
               {api.DEMO && <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>Demo mode: any email and any 6 digits work.</p>}
             </motion.form>
           ) : (
             <motion.div key="c" variants={slide} custom={1} initial="enter" animate="center" exit="exit">
               <h1 style={{ fontSize: 42, marginBottom: 8 }}>Check your <em>inbox</em></h1>
-              <p className="muted" style={{ marginBottom: 22 }}>
-                We emailed <b>{email}</b>. {api.DEMO ? 'Enter any 6 digits.' : 'Open the sign-in link on this device. If the email has a 6-digit code instead, enter it here.'}
-              </p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
-                {code.map((c, i) => (
-                  <motion.input key={i} autoFocus={i === 0} ref={(el) => { boxes.current[i] = el }} className="input" inputMode="numeric" autoComplete={i === 0 ? 'one-time-code' : 'off'} aria-label={`Digit ${i + 1}`}
-                    value={c} onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Backspace' && !c && i) boxes.current[i - 1]?.focus() }}
-                    style={{ textAlign: 'center', fontSize: 24, padding: '14px 0' }}
-                    animate={{ scale: c ? [1, 1.12, 1] : 1, borderColor: c ? '#1E4D3A' : 'rgba(30,77,58,.14)' }} />
-                ))}
-              </div>
+              {api.DEMO ? (
+                <>
+                  <p className="muted" style={{ marginBottom: 22 }}>Demo mode: enter any 6 digits.</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
+                    {code.map((c, i) => (
+                      <motion.input key={i} autoFocus={i === 0} ref={(el) => { boxes.current[i] = el }} className="input" inputMode="numeric" aria-label={`Digit ${i + 1}`}
+                        value={c} onChange={(e) => type(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Backspace' && !c && i) boxes.current[i - 1]?.focus() }}
+                        style={{ textAlign: 'center', fontSize: 24, padding: '14px 0' }}
+                        animate={{ scale: c ? [1, 1.12, 1] : 1, borderColor: c ? '#1E4D3A' : 'rgba(30,77,58,.14)' }} />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  <p className="muted">We sent a sign-in link to <b>{email}</b>.</p>
+                  <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
+                    <li>Open the email from LendIt / Supabase (check spam too).</li>
+                    <li>Click the link <b>on this device</b>.</li>
+                    <li>You’ll come back here signed in. You can close this tab.</li>
+                  </ol>
+                  <button className="btn sage sm" style={{ justifySelf: 'start' }} disabled={busy}
+                    onClick={async () => { setBusy(true); try { await api.sendCode(email, params.get('next') || '/verify'); toast('Sent again') } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) } }}>
+                    <EnvelopeSimpleIcon size={16} weight="fill" />Resend link
+                  </button>
+                </div>
+              )}
               <button className="btn ghost sm" style={{ marginTop: 18 }} onClick={() => setStep('email')}>Use another email</button>
             </motion.div>
           )}
