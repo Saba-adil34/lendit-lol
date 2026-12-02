@@ -45,23 +45,21 @@ const must = <T>(r: { data: T; error: { message: string } | null }) => {
 }
 
 /* ---------------- auth ---------------- */
-/** Sends Supabase's sign-in email. The default template has a link (lands back on `next`);
- *  if you later add {{ .Token }} to the template, the 6-digit code works too. */
-export async function sendCode(email: string, next = '/verify') {
-  if (DEMO) return wait()
-  must(await sb().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + next } }))
-}
-
-export async function verifyCode(email: string, token: string) {
+/** Google sign-in. Redirects to Google, then back to `next` on this site, signed in. */
+export async function signInWithGoogle(next = '/verify') {
   if (DEMO) {
     await wait()
     const s = load()
-    s.user = { id: 'demo-user', email }
-    s.profile ??= { id: 'demo-user', full_name: '', phone: '', area: '', kyc_status: 'none', cnic_last4: null, is_admin: true }
+    s.user = { id: 'demo-user', email: 'demo@lendit.pk' }
+    s.profile ??= { id: 'demo-user', full_name: 'Demo User', phone: '', area: '', kyc_status: 'none', cnic_last4: null, is_admin: true }
     save(s)
     return
   }
-  must(await sb().auth.verifyOtp({ email, token, type: 'email' }))
+  const { error } = await sb().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + next, queryParams: { prompt: 'select_account' } },
+  })
+  if (error) throw new Error(error.message)
 }
 
 export async function signOut() {
