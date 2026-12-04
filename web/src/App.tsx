@@ -7,6 +7,7 @@ import { Footer, Nav, Preloader, TabBar } from './components/Chrome'
 import Landing from './pages/Landing'
 import { ScrollTrigger } from './lib/motion'
 import { DEMO } from './lib/api'
+import { PhoneGate } from './components/PhoneGate'
 
 const Browse = lazy(() => import('./pages/Browse'))
 const Rentals = lazy(() => import('./pages/Rentals'))
@@ -39,7 +40,7 @@ function Page({ children }: { children: React.ReactNode }) {
 
 function Shell() {
   const loc = useLocation()
-  const { scrollTop } = useApp()
+  const { scrollTop, user, profile } = useApp()
   const [booted, setBooted] = useState(() => loc.pathname !== '/' || sessionStorage.getItem('lendit-pre') === '1')
   const done = useCallback(() => { sessionStorage.setItem('lendit-pre', '1'); setBooted(true) }, [])
 
@@ -73,6 +74,7 @@ function Shell() {
           <Footer />
         </Page>
       </AnimatePresence>
+      {user && profile && !profile.phone && <PhoneGate />}
       <TabBar />
       <Cursor />
       <div className="grain" aria-hidden />

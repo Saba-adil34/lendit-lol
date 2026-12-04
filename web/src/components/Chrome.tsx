@@ -155,6 +155,9 @@ export function Footer() {
         <span className="muted">Because buying isn’t the only option.</span>
         <span className="muted">© {new Date().getFullYear()} LendIt</span>
       </div>
+      <div className="wrap credit">
+        Developed by <b>NULL DEVS</b> · <b>ALI WAQAS</b> · BS Computer Science, SEECS Batch 2025
+      </div>
     </footer>
   )
 }

@@ -92,6 +92,20 @@ export async function getProfile(): Promise<Profile | null> {
   return must(await sb().from('profiles').select('*').eq('id', u.id).maybeSingle()) as Profile | null
 }
 
+/** Signed-in user updates their own name/phone (RLS + column grant: nothing else is writable). */
+export async function updateProfile(p: { full_name: string; phone: string }) {
+  if (DEMO) {
+    const s = load()
+    if (s.profile) s.profile = { ...s.profile, ...p }
+    save(s)
+    return
+  }
+  const u = await currentUser()
+  if (!u) throw new Error('Sign in first')
+  const { error } = await sb().from('profiles').update(p).eq('id', u.id)
+  if (error) throw new Error(/phone_format/.test(error.message) ? 'Phone must look like 03xx-xxxxxxx' : error.message)
+}
+
 /* ---------------- items ---------------- */
 type ItemRow = Item & { photo_paths?: string[] }
 const photoUrl = (path: string) =>

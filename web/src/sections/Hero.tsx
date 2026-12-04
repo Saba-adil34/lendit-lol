@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { ArrowRightIcon, SealCheckIcon, GiftIcon, CoinsIcon, PlusCircleIcon } from '@phosphor-icons/react'
 import { gsap, SplitText, useGsap, MQ, isTouch } from '../lib/motion'
 import { CatIcon, CAT_TINT, Magnetic, Mark } from '../components/ui'
+import { useListings } from '../lib/useListings'
+import { pkr } from '../lib/format'
 
-const CARDS = [
-  { cls: 'p1', cat: 1, name: 'Cordless drill', meta: 'Rs 300/day · F-7', d: 38 },
-  { cls: 'p2', cat: 3, name: 'DSLR kit', meta: 'Rs 780/day · DHA', d: 26 },
-  { cls: 'p3', cat: 2, name: 'Four-person tent', meta: 'Rs 540/day · G-11', d: 48 },
-  { cls: 'p4', cat: 4, name: 'Party tent', meta: 'Rs 660/day · Bahria', d: 18 },
+const SLOTS = [
+  { cls: 'p1', d: 38 },
+  { cls: 'p2', d: 26 },
+  { cls: 'p3', d: 48 },
+  { cls: 'p4', d: 18 },
 ]
 const CHIPS = [
   { cls: 'c1', t: 'Unlock rewards', I: GiftIcon, d: 30 },
@@ -22,10 +24,13 @@ const CHIPS = [
  */
 export default function Hero({ start }: { start: boolean }) {
   const root = useRef<HTMLElement>(null)
+  const { items, ready } = useListings()
+  // newest real listings (photos first); sample items only when the database is empty
+  const cards = [...items].sort((a, b) => +!!b.photos[0] - +!!a.photos[0]).slice(0, 4)
 
   // Entrance (runs once the preloader finishes)
   useGsap(root, () => {
-    if (!start) return
+    if (!start || !ready) return
     const split = new SplitText('.hero-h1 .ln-in', { type: 'chars', charsClass: 'ch' })
     const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
     tl.from('.hero-copy .eyebrow', { y: 20, opacity: 0, duration: 0.8 })
@@ -44,7 +49,7 @@ export default function Hero({ start }: { start: boolean }) {
       rot.to('.rotator .rail', { yPercent: (-100 / words.length) * (i + 1), duration: 0.7, ease: 'expo.inOut' }, '+=1.4')
     })
     rot.set('.rotator .rail', { yPercent: 0 })
-  }, [start])
+  }, [start, ready])
 
   // Scroll: clip the stage into a sphere; cards fly outward at depth-based speeds
   useGsap(root, () => {
@@ -65,10 +70,11 @@ export default function Hero({ start }: { start: boolean }) {
     mm.add(MQ.reduce, () => {
       gsap.set('.hero-stage', { clipPath: 'none' })
     })
-  })
+  }, [ready])
 
   // Mouse depth parallax (desktop only)
   useEffect(() => {
+    if (!ready) return
     if (isTouch()) return
     const els = gsap.utils.toArray<HTMLElement>('[data-depth]', root.current)
     const setters = els.map((el) => ({
@@ -82,7 +88,7 @@ export default function Hero({ start }: { start: boolean }) {
     }
     window.addEventListener('pointermove', move)
     return () => window.removeEventListener('pointermove', move)
-  }, [])
+  }, [ready])
 
   return (
     <section className="hero-pin" ref={root} aria-label="Intro">
@@ -90,15 +96,17 @@ export default function Hero({ start }: { start: boolean }) {
         <span className="blob b1" /><span className="blob b2" /><span className="blob b3" />
 
         <div className="hero-layer">
-          {CARDS.map((c) => (
-            <div key={c.cls} className={`pc ${c.cls}`}>
-              <div data-depth={c.d} style={{ display: 'grid', gap: 3 }}>
-                <i style={{ background: CAT_TINT[c.cat - 1] }}><CatIcon id={c.cat} size={30} /></i>
-                <b>{c.name}</b>
-                <span>{c.meta}</span>
-                <em className="vchip" style={{ fontStyle: 'normal' }}><SealCheckIcon size={13} weight="fill" />ID verified</em>
+          {ready && cards.map((it, i) => (
+            <Link key={it.id} to={`/browse?item=${it.id}`} className={`pc ${SLOTS[i].cls}`} style={{ pointerEvents: 'auto' }} data-cursor="View">
+              <div data-depth={SLOTS[i].d} style={{ display: 'grid', gap: 3 }}>
+                <i style={{ background: CAT_TINT[(it.category_id - 1) % 4], overflow: 'hidden' }}>
+                  {it.photos[0] ? <img src={it.photos[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <CatIcon id={it.category_id} size={30} />}
+                </i>
+                <b>{it.title}</b>
+                <span>{pkr(it.price_per_day)}/day · {it.area}</span>
+                {it.owner_verified && <em className="vchip" style={{ fontStyle: 'normal' }}><SealCheckIcon size={13} weight="fill" />ID verified</em>}
               </div>
-            </div>
+            </Link>
           ))}
           {CHIPS.map(({ cls, t, I, d }) => (
             <div key={cls} className={`float-chip ${cls}`}>
@@ -108,7 +116,7 @@ export default function Hero({ start }: { start: boolean }) {
         </div>
 
         <div className="hero-copy">
-          <p className="eyebrow"><span className="dot" />Pakistan’s peer-to-peer rental marketplace</p>
+          <p className="eyebrow"><span className="dot" />NUST’s peer-to-peer rental marketplace</p>
           <h1 className="hero-h1">
             <span className="ln"><span className="ln-in">Need something?</span></span>
             <span className="ln"><em className="ln-in">Just Rent It!</em></span>
@@ -117,7 +125,7 @@ export default function Hero({ start }: { start: boolean }) {
             <span className="brand serif" style={{ fontSize: '1.2em' }}>
               <span className="m" style={{ display: 'inline-grid', width: '1.1em', height: '1.1em', borderRadius: '50%', background: '#1E4D3A', placeItems: 'center', verticalAlign: 'middle', marginRight: 6 }}><Mark size={14} /></span>
             </span>
-            Borrow from verified neighbours.{' '}
+            Borrow from your fellow NUST students.{' '}
             <span className="rotator"><span className="rail" style={{ display: 'block' }}><span>Rent.</span><span>Share.</span><span>Save.</span><span>Rent.</span></span></span>
             <br />Because buying isn’t the only option.
           </p>

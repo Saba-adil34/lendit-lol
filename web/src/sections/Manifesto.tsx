@@ -34,7 +34,7 @@ export default function Manifesto() {
           The drill <span className="ipill"><WrenchIcon size="0.5em" weight="fill" color="#1E4D3A" /></span> you used twice. The tent{' '}
           <span className="ipill"><TentIcon size="0.5em" weight="fill" color="#1E4D3A" /></span> from one trip. The camera{' '}
           <span className="ipill"><CameraIcon size="0.5em" weight="fill" color="#1E4D3A" /></span> in a drawer. Lendit turns the things you{' '}
-          <span className="hl">rarely use</span> into the things your neighbours <span className="hl">need right now.</span>
+          <span className="hl">rarely use</span> into the things your fellow students <span className="hl">need right now.</span>
         </p>
         <div className="sig"><Mark size={26} color="#C9D6BC" /> Rent · Share · Save</div>
       </div>

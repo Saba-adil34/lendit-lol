@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowRightIcon } from '@phosphor-icons/react'
 import { gsap, useGsap, MQ, isTouch } from '../lib/motion'
-import { CATEGORIES, DEMO_ITEMS } from '../lib/demo'
+import { CATEGORIES } from '../lib/demo'
+import { useListings } from '../lib/useListings'
 import { CatIcon, CAT_TINT } from '../components/ui'
 
 /** Concept: four cards start as a shuffled deck in the centre and deal themselves out; on mobile they become a swipe carousel. */
@@ -14,6 +15,7 @@ export default function Categories() {
   const nav = useNavigate()
   const [drag, setDrag] = useState<{ left: number; right: number } | null>(null)
   const moved = useRef(false)
+  const { items, real } = useListings()
 
   useGsap(root, () => {
     const mm = gsap.matchMedia()
@@ -74,7 +76,8 @@ export default function Categories() {
             onDragEnd={() => setTimeout(() => { moved.current = false }, 60)}
           >
             {CATEGORIES.map((c) => {
-              const names = DEMO_ITEMS.filter((i) => i.category_id === c.id).slice(0, 4).map((i) => i.title)
+              const inCat = items.filter((i) => i.category_id === c.id)
+              const names = inCat.length ? inCat.slice(0, 4).map((i) => i.title) : real ? ['Nothing listed yet', 'Be the first to list one'] : []
               return (
                 <button
                   key={c.id}
