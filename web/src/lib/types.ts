@@ -22,6 +22,7 @@ export interface Item {
 }
 
 export type KycStatus = 'none' | 'pending' | 'verified' | 'rejected'
+export type IdType = 'cnic' | 'nust'
 
 export interface Profile {
   id: string
@@ -30,6 +31,7 @@ export interface Profile {
   area: string
   kyc_status: KycStatus
   cnic_last4: string | null
+  id_type?: IdType | null
   is_admin: boolean
 }
 
@@ -67,6 +69,7 @@ export interface KycSubmission {
   full_name: string
   phone: string
   cnic_last4: string
+  id_type?: IdType
   front_path: string
   back_path: string
   selfie_path: string

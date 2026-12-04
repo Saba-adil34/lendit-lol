@@ -5,8 +5,8 @@
  */
 import { supabase, DEMO, AI_URL } from './supabase'
 import { CATEGORIES, DEMO_ITEMS } from './demo'
-import { daysBetween, quote, CNIC_RE } from './format'
-import type { Booking, BookingStage, Item, KycSubmission, ListingDraft, Profile } from './types'
+import { daysBetween, quote, CNIC_RE, NUST_RE } from './format'
+import type { Booking, BookingStage, IdType, Item, KycSubmission, ListingDraft, Profile } from './types'
 
 export { CATEGORIES, DEMO }
 
@@ -157,12 +157,13 @@ export async function deleteItem(item: Item) {
 }
 
 /* ---------------- KYC ---------------- */
-export async function submitKyc(p: { full_name: string; phone: string; area: string; cnic: string; front: File; back: File; selfie: Blob }) {
-  if (!CNIC_RE.test(p.cnic)) throw new Error('CNIC format must be #####-#######-#')
+export async function submitKyc(p: { full_name: string; phone: string; area: string; id_type: IdType; id_number: string; front: File; back: File; selfie: Blob }) {
+  if (p.id_type === 'cnic' && !CNIC_RE.test(p.id_number)) throw new Error('CNIC format must be #####-#######-#')
+  if (p.id_type === 'nust' && !NUST_RE.test(p.id_number)) throw new Error('NUST registration / CMS number must be 5–8 digits')
   if (DEMO) {
     await wait(900)
     const s = load()
-    s.profile = { ...(s.profile as Profile), full_name: p.full_name, phone: p.phone, area: p.area, cnic_last4: p.cnic.slice(-4), kyc_status: 'verified' }
+    s.profile = { ...(s.profile as Profile), full_name: p.full_name, phone: p.phone, area: p.area, cnic_last4: p.id_number.slice(-4), id_type: p.id_type, kyc_status: 'verified' }
     save(s)
     return
   }
@@ -176,7 +177,7 @@ export async function submitKyc(p: { full_name: string; phone: string; area: str
   const [front_path, back_path, selfie_path] = await Promise.all([up('front', p.front), up('back', p.back), up('selfie', p.selfie)])
   must(
     await sb().rpc('submit_kyc', {
-      p_full_name: p.full_name, p_phone: p.phone, p_area: p.area, p_cnic: p.cnic,
+      p_full_name: p.full_name, p_phone: p.phone, p_area: p.area, p_id_type: p.id_type, p_id_number: p.id_number,
       p_front: front_path, p_back: back_path, p_selfie: selfie_path,
     }),
   )

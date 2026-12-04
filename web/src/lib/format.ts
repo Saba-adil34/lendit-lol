@@ -24,4 +24,5 @@ export const quote = (pricePerDay: number, deposit: number, days: number) => {
 }
 
 export const CNIC_RE = /^\d{5}-\d{7}-\d$/
+export const NUST_RE = /^\d{5,8}$/
 export const PHONE_RE = /^03\d{2}-?\d{7}$/
