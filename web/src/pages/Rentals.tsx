@@ -1,13 +1,39 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ReceiptIcon, CameraIcon, CheckIcon, XIcon, CircleNotchIcon, WarningIcon } from '@phosphor-icons/react'
+import { ReceiptIcon, CameraIcon, CheckIcon, XIcon, CircleNotchIcon, WarningIcon, PhoneIcon, WhatsappLogoIcon, LockKeyIcon } from '@phosphor-icons/react'
 import * as api from '../lib/api'
 import { pkr, prettyDate } from '../lib/format'
 import type { Booking, BookingStage } from '../lib/types'
 import { Empty, Sheet } from '../components/ui'
 import { Camera } from '../components/Camera'
 import { useApp } from '../context/App'
+
+const CONTACT_STAGES: BookingStage[] = ['accepted', 'handed_over', 'returned', 'disputed']
+
+/** Shows the other person's name + phone once the booking is accepted. */
+function Contact({ b }: { b: Booking }) {
+  const [c, setC] = useState<{ full_name: string; phone: string } | null>(null)
+  const open = CONTACT_STAGES.includes(b.stage)
+  useEffect(() => { if (open) api.bookingContact(b).then(setC).catch(() => setC(null)) }, [b, open])
+  const who = b.role === 'renter' ? 'lender' : 'renter'
+  if (!open) {
+    if (b.stage !== 'requested') return null
+    return <p className="muted" style={{ fontSize: 14, display: 'flex', gap: 6, alignItems: 'center', margin: '0 0 12px' }}><LockKeyIcon size={15} weight="fill" />The {who}’s name and number appear once the booking is accepted.</p>
+  }
+  if (!c) return null
+  const digits = c.phone.replace(/\D/g, '')
+  const wa = digits.startsWith('0') ? '92' + digits.slice(1) : digits
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '12px 14px', borderRadius: 16, background: '#ECE4D3', margin: '0 0 12px' }}>
+      <div><span className="muted" style={{ fontSize: 13 }}>Your {who}</span><br /><b>{c.full_name || 'NUST student'}</b> · {c.phone}</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <a className="btn sm" href={`tel:${digits}`}><PhoneIcon size={16} weight="fill" />Call</a>
+        <a className="btn sm sage" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><WhatsappLogoIcon size={16} weight="fill" />WhatsApp</a>
+      </div>
+    </motion.div>
+  )
+}
 
 const FLOW: BookingStage[] = ['requested', 'accepted', 'handed_over', 'returned', 'completed']
 const LABEL: Record<BookingStage, string> = {
@@ -93,6 +119,7 @@ export default function Rentals() {
                         <motion.span key={s} className={i <= idx ? 'd' : ''} initial={false} animate={{ scale: i === idx ? [1, 1.12, 1] : 1 }}>{LABEL[s]}</motion.span>
                       )) : <span className="d" style={{ background: '#9b2c1f' }}>{LABEL[b.stage]}</span>}
                     </div>
+                    <Contact b={b} />
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       {actions(b).map((a) => (
                         <button key={a.to} className={`btn sm ${a.danger ? 'ghost' : ''}`} disabled={!!busy}

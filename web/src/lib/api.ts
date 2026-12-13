@@ -256,6 +256,13 @@ export async function moveBooking(b: Booking, to: BookingStage, photo?: Blob) {
   must(await sb().rpc('transition_booking', { p_booking: b.id, p_to: to, p_photos: paths, p_note: null }))
 }
 
+/** Other party's name + phone. Only returned once the booking is accepted (enforced in SQL). */
+export async function bookingContact(b: Booking): Promise<{ full_name: string; phone: string } | null> {
+  if (DEMO) return { full_name: b.role === 'renter' ? 'Demo lender' : 'Demo renter', phone: '0300-1234567' }
+  const rows = must(await sb().rpc('booking_contact', { p_booking: b.id })) as { full_name: string; phone: string }[]
+  return rows[0] ?? null
+}
+
 /* ---------------- waitlist ---------------- */
 export async function joinWaitlist(email: string) {
   if (DEMO) {

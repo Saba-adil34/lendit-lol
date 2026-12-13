@@ -137,7 +137,7 @@ function ItemDetail({ item, onDone, onDeleted }: { item: Item; onDone: () => voi
     setBusy(true)
     try {
       await api.createBooking(item, start, end)
-      toast(`Request sent to ${item.owner_name}`)
+      toast('Request sent to the lender')
       onDone(); nav('/rentals')
     } catch (e) { toast((e as Error).message, true) } finally { setBusy(false) }
   }
@@ -152,7 +152,7 @@ function ItemDetail({ item, onDone, onDeleted }: { item: Item; onDone: () => voi
           <h2 key="t" style={{ fontSize: 40, margin: '20px 0 6px' }}>{item.title}</h2>,
           <p key="m" className="muted" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><MapPinIcon size={16} weight="fill" />Pickup {item.area} · {CATEGORIES[item.category_id - 1]?.name}</p>,
           <p key="d" style={{ margin: '14px 0' }}>{item.description}</p>,
-          <div key="o" className="row"><span>Owner</span><span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>{item.owner_name}{item.owner_verified && <span className="vchip"><SealCheckIcon size={13} weight="fill" />ID verified</span>}</span></div>,
+          <div key="o" className="row"><span>Lender</span><span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>NUST student{item.owner_verified && <span className="vchip"><SealCheckIcon size={13} weight="fill" />ID verified</span>}</span></div>,
           <div key="p" className="row"><span>Price per day</span><b>{pkr(item.price_per_day)}</b></div>,
           <div key="r" className="row"><span>Refundable deposit</span><b>{pkr(item.deposit)}</b></div>,
         ].map((el, i) => <motion.div key={i} variants={{ h: { opacity: 0, y: 14 }, s: { opacity: 1, y: 0 } }}>{el}</motion.div>)}
@@ -176,7 +176,7 @@ function ItemDetail({ item, onDone, onDeleted }: { item: Item; onDone: () => voi
             {busy ? <CircleNotchIcon size={18} className="mark-spin" style={{ animationDuration: '.8s' }} /> : <SealCheckIcon size={18} weight="fill" />}
             {!user ? 'Sign in to rent' : profile?.kyc_status !== 'verified' ? 'Verify ID to rent' : 'Request booking'}
           </button>
-          <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>The owner confirms first. You pay at pickup; the deposit comes back after return.</p>
+          <p className="muted" style={{ fontSize: 14, marginTop: 10 }}>The lender confirms first. Their name and number are shared with you once they accept. You pay at pickup; the deposit comes back after return.</p>
         </div>
       )}
       {mine && (
