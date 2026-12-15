@@ -145,10 +145,19 @@ export async function createItem(
   const u = await currentUser()
   if (!u) throw new Error('Sign in first')
   const item = must(await sb().from('items').insert({ ...data, owner_id: u.id }).select('id').single()) as { id: string }
-  for (const [i, f] of files.entries()) {
-    const path = `${u.id}/${item.id}/${i}-${Date.now()}.${ext(f)}`
-    must(await sb().storage.from('item-photos').upload(path, f, { contentType: f.type }))
-    must(await sb().from('item_photos').insert({ item_id: item.id, path, sort: i }))
+  const uploaded: string[] = []
+  try {
+    for (const [i, f] of files.entries()) {
+      const path = `${u.id}/${item.id}/${i}-${Date.now()}.${ext(f)}`
+      must(await sb().storage.from('item-photos').upload(path, f, { contentType: f.type }))
+      uploaded.push(path)
+      must(await sb().from('item_photos').insert({ item_id: item.id, path, sort: i }))
+    }
+  } catch (e) {
+    // Don't leave a half-made listing with missing photos behind.
+    await sb().from('items').delete().eq('id', item.id)
+    if (uploaded.length) await sb().storage.from('item-photos').remove(uploaded)
+    throw new Error('Photo upload failed, nothing was published. ' + (e as Error).message)
   }
 }
 
@@ -160,11 +169,13 @@ export async function deleteItem(item: Item) {
     save(s)
     return
   }
-  const { error } = await sb().from('items').delete().eq('id', item.id)
+  const { data, error } = await sb().from('items').delete().eq('id', item.id).select('id')
   if (error) {
     if (error.code === '23503' || /foreign key/i.test(error.message)) throw new Error('This item has bookings, so it can’t be deleted.')
     throw new Error(error.message)
   }
+  // RLS turns a forbidden delete into "0 rows" rather than an error.
+  if (!data?.length) throw new Error('Couldn’t delete this listing. Refresh and try again.')
   // clean up the photo files (public URL → storage path)
   const paths = item.photos.map((u) => u.split('/item-photos/')[1]).filter(Boolean) as string[]
   if (paths.length) await sb().storage.from('item-photos').remove(paths)
@@ -281,8 +292,18 @@ export const AI_ENABLED = !!AI_URL
 
 async function aiFetch(path: string, init: RequestInit) {
   const token = supabase ? (await supabase.auth.getSession()).data.session?.access_token : 'demo'
-  const r = await fetch(AI_URL + path, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } })
-  if (!r.ok) throw new Error((await r.text()) || 'AI service error')
+  let r: Response
+  try {
+    r = await fetch(AI_URL + path, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } })
+  } catch {
+    throw new Error('The AI assistant is offline right now.')
+  }
+  if (!r.ok) {
+    const body = await r.text()
+    let msg = body
+    try { const j = JSON.parse(body); msg = typeof j.detail === 'string' ? j.detail : j.message ?? body } catch { /* plain text */ }
+    throw new Error(msg.slice(0, 160) || `AI service error (${r.status})`)
+  }
   return r.json()
 }
 

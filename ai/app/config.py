@@ -19,7 +19,8 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://localhost:4173"
     # Local dev only: accept the token "demo" when Supabase isn't configured.
-    allow_demo_auth: bool = True
+    # Off by default so a deploy that forgets SUPABASE_URL fails closed instead of open.
+    allow_demo_auth: bool = False
     requests_per_minute: int = 12
 
     @property

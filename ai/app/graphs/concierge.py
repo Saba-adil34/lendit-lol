@@ -22,7 +22,7 @@ from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from ..config import settings
-from ..data import CATEGORIES, SLUG_TO_ID, search_items
+from ..data import CATEGORIES, SLUG_TO_ID, TOKEN_KEY, search_items
 
 SYSTEM = (
     "You are Lendit's rental concierge in Islamabad, Pakistan. Help people find items to RENT for a plan "
@@ -39,7 +39,7 @@ async def search_items_tool(query: str = "", category: str = "", max_price_per_d
     query: one keyword like 'tent' or 'drill' (empty for all).
     category: one of tools, outdoor, electronics, events (or empty).
     max_price_per_day: optional budget cap in PKR (0 = no cap)."""
-    token = (config or {}).get("configurable", {}).get("token", "")
+    token = (config or {}).get("configurable", {}).get(TOKEN_KEY, "")
     rows = await search_items(token, q=query or None, category_id=SLUG_TO_ID.get(category), limit=15)
     if max_price_per_day:
         rows = [r for r in rows if r["price_per_day"] <= max_price_per_day]
@@ -49,6 +49,7 @@ async def search_items_tool(query: str = "", category: str = "", max_price_per_d
 @tool
 def quote(price_per_day: int, deposit: int, days: int) -> str:
     """Total cost of one rental: rent + 10% fee + refundable deposit."""
+    days = max(1, min(int(days), 30))
     rent = price_per_day * days
     fee = round(rent * 0.1)
     return json.dumps({"rent": rent, "fee": fee, "deposit": deposit, "total": rent + fee + deposit})

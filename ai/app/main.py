@@ -16,11 +16,15 @@ from PIL import Image
 from pydantic import BaseModel
 
 from .config import settings
-from .data import current_user, rate_limit
+from .data import TOKEN_KEY, current_user, rate_limit
 from .graphs import concierge as concierge_graph
 from .graphs import listing as listing_graph
 
 G: dict = {}
+
+MAX_PHOTO_BYTES = 8_000_000
+MAX_PIXELS = 40_000_000  # ~40 MP; bigger "images" are decompression bombs, not phone photos
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 
 @asynccontextmanager
@@ -55,8 +59,14 @@ def _need_groq():
 def _to_data_url(raw: bytes) -> str:
     """Downscale before sending to the model: cheaper, faster, and under Groq's image size limit."""
     try:
-        im = Image.open(io.BytesIO(raw)).convert("RGB")
-    except Exception as e:  # noqa: BLE001
+        im = Image.open(io.BytesIO(raw))
+        if im.width * im.height > MAX_PIXELS:
+            raise HTTPException(400, "Photo resolution is too large")
+        im.draft("RGB", (768, 768))  # JPEG: decode at reduced size, saves memory
+        im = im.convert("RGB")
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001  (includes DecompressionBombError)
         raise HTTPException(400, "One of the files isn't an image") from e
     im.thumbnail((768, 768))
     buf = io.BytesIO()
@@ -65,7 +75,7 @@ def _to_data_url(raw: bytes) -> str:
 
 
 def _cfg(thread_id: str, token: str) -> dict:
-    return {"configurable": {"thread_id": thread_id, "token": token}}
+    return {"configurable": {"thread_id": thread_id, TOKEN_KEY: token}}
 
 
 def _owns(thread_id: str, user: dict) -> None:
@@ -88,8 +98,8 @@ async def listing_draft(photos: list[UploadFile] = File(...), hint: str = Form("
         raise HTTPException(400, "Send 1 to 3 photos")
     images = []
     for p in photos:
-        raw = await p.read()
-        if len(raw) > 8_000_000:
+        raw = await p.read(MAX_PHOTO_BYTES + 1)  # never pull more than the limit into memory
+        if len(raw) > MAX_PHOTO_BYTES:
             raise HTTPException(400, "Max 8MB per photo")
         images.append(_to_data_url(raw))
 

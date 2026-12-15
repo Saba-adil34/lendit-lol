@@ -31,6 +31,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const u = await api.currentUser()
       setUser(u)
       setProfile(u ? await api.getProfile() : null)
+    } catch (e) {
+      // Network or auth hiccup: keep the app usable rather than throwing an unhandled rejection.
+      console.error('[LendIt] could not load your account', e)
     } finally {
       setReady(true)
     }
@@ -59,12 +62,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((text: string, bad = false) => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, text, bad }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3600)
+    // same message twice in a row → don't stack duplicates; keep at most 3 on screen
+    setToasts((t) => (t.some((x) => x.text === text) ? t : [...t, { id, text, bad }].slice(-3)))
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), bad ? 5200 : 3600)
   }, [])
 
   const lockScroll = useCallback((on: boolean) => {
-    if (lenis.current) (on ? lenis.current.stop() : lenis.current.start())
+    if (lenis.current) {
+      if (on) lenis.current.stop()
+      else lenis.current.start()
+    }
     document.documentElement.style.overflow = on ? 'hidden' : ''
   }, [])
 
@@ -76,12 +83,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={{ user, profile, ready, refresh, toast, lockScroll, scrollTop }}>
       {children}
-      <div className="toasts" aria-live="polite">
+      <div className="toasts" role="status" aria-live="polite">
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.div
               key={t.id}
-              className="toast"
+              className={`toast ${t.bad ? 'bad' : ''}`}
               initial={{ opacity: 0, y: 24, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10, scale: 0.95 }}

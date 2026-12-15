@@ -27,7 +27,7 @@ from langgraph.types import interrupt
 from pydantic import BaseModel, Field
 
 from ..config import settings
-from ..data import CATEGORIES, SLUG_TO_ID, search_items
+from ..data import CATEGORIES, SLUG_TO_ID, TOKEN_KEY, search_items
 
 
 # ---------------------------------------------------------------- state
@@ -86,7 +86,7 @@ def reject(state: ListingState) -> ListingState:
 
 
 async def find_comparables(state: ListingState, config: RunnableConfig) -> ListingState:
-    token = config["configurable"].get("token", "")
+    token = config["configurable"].get(TOKEN_KEY, "")
     v = state["vision"]
     cat = SLUG_TO_ID[v["category"]]
     keyword = v["title"].split()[-1]  # "Bosch cordless drill" → "drill"
@@ -111,33 +111,51 @@ def suggest_price(state: ListingState) -> ListingState:
         why = f"No similar listings yet, so priced at about 3% of the estimated new price (Rs {new_price:,})."
     price = int(round(max(100, min(price, 20000)) / 10) * 10)
     deposit = int(round(new_price * 0.25 / 100) * 100)  # 25% of value, her design said 20–30%
+    deposit = min(max(deposit, price), DEPOSIT_MAX)
     return {
         "draft": {
             "title": v["title"], "category": v["category"], "description": v["description"],
-            "condition": v["condition"], "price_per_day": price, "deposit": max(deposit, price),
+            "condition": v["condition"], "price_per_day": price, "deposit": deposit,
             "reasoning": why,
         }
     }
 
 
 EDITABLE = {"title", "description", "category", "price_per_day", "deposit", "area"}
+# Same bounds as the items table checks in supabase/migrations.
+PRICE_MIN, PRICE_MAX, DEPOSIT_MAX = 50, 500_000, 5_000_000
+
+
+def _int(value, fallback: int, lo: int, hi: int) -> int:
+    try:
+        n = int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        n = fallback
+    return max(lo, min(n, hi))
 
 
 def human_review(state: ListingState) -> ListingState:
     # ⏸ Execution stops here. The value passed to interrupt() is surfaced to the API caller.
     # When the API calls graph.invoke(Command(resume=edits)), interrupt() returns `edits`.
     edits = interrupt({"draft": state["draft"]})
-    clean = {k: v for k, v in (edits or {}).items() if k in EDITABLE}
+    draft = state["draft"]
+    clean = {k: v for k, v in (edits if isinstance(edits, dict) else {}).items() if k in EDITABLE}
+    # a bad number in the edits keeps the suggested value instead of crashing validate
+    for k, hi in (("price_per_day", PRICE_MAX), ("deposit", DEPOSIT_MAX)):
+        if k in clean:
+            clean[k] = _int(clean[k], int(draft[k]), 0 if k == "deposit" else PRICE_MIN, hi)
     return {"draft": {**state["draft"], **clean}}
 
 
 def validate(state: ListingState) -> ListingState:
     d, comps, warn = dict(state["draft"]), state.get("comparables", []), []
-    d["title"] = " ".join(str(d["title"]).split())[:80]
-    d["description"] = str(d.get("description", "")).strip()[:2000]
-    d["price_per_day"] = int(d["price_per_day"])
-    d["deposit"] = int(d["deposit"])
-    if d["category"] not in SLUG_TO_ID:
+    d["title"] = " ".join(str(d.get("title") or "").split())[:80]
+    d["description"] = str(d.get("description") or "").strip()[:2000]
+    if "area" in d:
+        d["area"] = " ".join(str(d["area"] or "").split())[:60]
+    d["price_per_day"] = _int(d.get("price_per_day"), PRICE_MIN, PRICE_MIN, PRICE_MAX)
+    d["deposit"] = _int(d.get("deposit"), 0, 0, DEPOSIT_MAX)
+    if not isinstance(d.get("category"), str) or d["category"] not in SLUG_TO_ID:
         d["category"] = state["vision"]["category"]
     if len(d["title"]) < 3:
         warn.append("Title is very short.")
