@@ -182,7 +182,7 @@ export async function deleteItem(item: Item) {
 }
 
 /* ---------------- KYC ---------------- */
-export async function submitKyc(p: { full_name: string; phone: string; area: string; id_type: IdType; id_number: string; front: File; back: File; selfie: Blob }) {
+export async function submitKyc(p: { full_name: string; phone: string; area: string; id_type: IdType; id_number: string; front: File; back: File }) {
   if (p.id_type === 'cnic' && !CNIC_RE.test(p.id_number)) throw new Error('CNIC format must be #####-#######-#')
   if (p.id_type === 'nust' && !NUST_RE.test(p.id_number)) throw new Error('NUST registration / CMS number must be 5–8 digits')
   if (DEMO) {
@@ -199,11 +199,11 @@ export async function submitKyc(p: { full_name: string; phone: string; area: str
     must(await sb().storage.from('kyc').upload(path, f, { contentType: f.type || 'image/jpeg' }))
     return path
   }
-  const [front_path, back_path, selfie_path] = await Promise.all([up('front', p.front), up('back', p.back), up('selfie', p.selfie)])
+  const [front_path, back_path] = await Promise.all([up('front', p.front), up('back', p.back)])
   must(
     await sb().rpc('submit_kyc', {
       p_full_name: p.full_name, p_phone: p.phone, p_area: p.area, p_id_type: p.id_type, p_id_number: p.id_number,
-      p_front: front_path, p_back: back_path, p_selfie: selfie_path,
+      p_front: front_path, p_back: back_path,
     }),
   )
 }
@@ -213,7 +213,7 @@ export async function pendingKyc(): Promise<(KycSubmission & { urls: string[] })
   const rows = must(await sb().from('kyc_submissions').select('*').eq('status', 'pending').order('created_at')) as KycSubmission[]
   return Promise.all(
     rows.map(async (r) => {
-      const { data } = await sb().storage.from('kyc').createSignedUrls([r.front_path, r.back_path, r.selfie_path], 600)
+      const { data } = await sb().storage.from('kyc').createSignedUrls([r.front_path, r.back_path, r.selfie_path].filter((x): x is string => !!x), 600)
       return { ...r, urls: (data ?? []).map((d) => d.signedUrl ?? '') }
     }),
   )

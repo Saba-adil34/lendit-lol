@@ -38,7 +38,7 @@ gh repo create lendit --private --source=. --push      # or create it on github.
 ## 2. Supabase (database, auth, storage)
 
 1. **New project** at supabase.com → pick region closest to Pakistan (Mumbai / Singapore). Save the DB password.
-2. **Run the schema:** SQL Editor → New query → paste all of `supabase/migrations/20261203000000_init.sql` → Run. It should finish with "Success".
+2. **Run the schema:** SQL Editor → New query → paste each file in `supabase/migrations/` in name order (oldest first) → Run each. Each should finish with "Success".
    *(CLI alternative: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)*
 3. **Auth → Providers → Email:** keep it enabled.
 4. **Auth → Email Templates:** the app signs in with a **6-digit code**, not a link. In both **Magic Link** and **Confirm signup**, replace the body with:
@@ -64,7 +64,7 @@ gh repo create lendit --private --source=. --push      # or create it on github.
 | No double booking once accepted | `EXCLUDE` constraint on date ranges |
 | Booking steps: requested → accepted → handed over → returned → completed (or declined / cancelled / disputed within 48h) | `transition_booking()` |
 | Condition photo required at handover and return | `transition_booking()` |
-| CNIC/selfie images private; only owner + admins can read | storage policies on `kyc` bucket |
+| ID card images private; only owner + admins can read | storage policies on `kyc` bucket |
 | Waitlist emails insert-only, unreadable from the browser | RLS |
 
 ---

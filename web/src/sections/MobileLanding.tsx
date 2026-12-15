@@ -24,7 +24,7 @@ const STEPS = [
   { I: RecycleIcon, t: 'Return it', p: 'Both sides confirm, deposit comes back.' },
 ]
 const TRUST = [
-  { I: IdentificationCardIcon, t: 'ID verified', p: 'CNIC or NUST card + live selfie' },
+  { I: IdentificationCardIcon, t: 'ID verified', p: 'CNIC or NUST student card' },
   { I: LockKeyIcon, t: 'Every step logged', p: 'Requested → returned' },
   { I: CameraIcon, t: 'Condition photos', p: 'At handover and return' },
   { I: ScalesIcon, t: 'Fair disputes', p: '48h to report damage' },

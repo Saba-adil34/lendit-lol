@@ -6,7 +6,6 @@ import * as api from '../lib/api'
 import { CNIC_RE, MAX_IMAGE_BYTES, NUST_RE, PHONE_RE } from '../lib/format'
 import { useObjectUrl } from '../lib/useObjectUrl'
 import type { IdType, KycSubmission } from '../lib/types'
-import { Camera } from '../components/Camera'
 import { Empty, ErrorState, Mark, Spinner } from '../components/ui'
 import { useApp } from '../context/App'
 
@@ -87,7 +86,6 @@ export function Verify() {
   const [f, setF] = useState({ full_name: '', phone: '', area: '', id_type: 'cnic' as IdType, id_number: '', consent: false })
   const [front, setFront] = useState<File | null>(null)
   const [back, setBack] = useState<File | null>(null)
-  const [selfie, setSelfie] = useState<Blob | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -110,7 +108,7 @@ export function Verify() {
         <Empty icon={ok ? <SealCheckIcon size={44} weight="fill" /> : <ClockIcon size={44} weight="fill" />} title={ok ? 'You’re verified' : 'Under review'}>
           <p className="muted">{ok
             ? `${profile.id_type === 'nust' ? `NUST ID ••••${profile.cnic_last4 ?? ''}` : `CNIC •••••-•••••••-${profile.cnic_last4?.slice(-1) ?? ''}`} · you can rent and list.`
-            : 'An admin is checking your ID card and selfie. This usually takes a few hours.'}</p>
+            : 'An admin is checking your ID card. This usually takes a few hours.'}</p>
           {ok && <div style={{ display: 'flex', gap: 10 }}><Link className="btn" to="/browse">Browse</Link><Link className="btn ghost" to="/list">List an item</Link></div>}
         </Empty>
       </div></main>
@@ -124,17 +122,13 @@ export function Verify() {
     if (!PHONE_RE.test(f.phone)) return setErr('Phone must look like 03xx-xxxxxxx.')
     go(1)
   }
-  const next1 = () => {
+  const next1 = async () => {
     if (f.id_type === 'cnic' && !CNIC_RE.test(f.id_number)) return setErr('CNIC must be 13 digits: #####-#######-#')
     if (f.id_type === 'nust' && !NUST_RE.test(f.id_number)) return setErr('Enter the registration / CMS number printed on your NUST card (5–8 digits).')
     if (!front || !back) return setErr('Upload the front and back of your card.')
     if (front.size > MAX_IMAGE_BYTES || back.size > MAX_IMAGE_BYTES) return setErr('Max 8 MB per image.')
-    go(2)
-  }
-  const submit = async () => {
-    if (!selfie) return setErr('Take a selfie first.')
     setBusy(true)
-    try { await api.submitKyc({ ...f, front: front!, back: back!, selfie }); await refresh(); toast(api.DEMO ? 'Verified (demo)' : 'Submitted for review') } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    try { await api.submitKyc({ ...f, front, back }); await refresh(); toast(api.DEMO ? 'Verified (demo)' : 'Submitted for review') } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
   const nustMask = (v: string) => v.replace(/\D/g, '').slice(0, 8)
   const cnicMask = (v: string) => {
@@ -148,9 +142,9 @@ export function Verify() {
       <div className="wrap" style={{ maxWidth: 560 }}>
         {head}
         {profile?.kyc_status === 'rejected' && (
-          <div className="notice bad" role="alert"><WarningCircleIcon size={18} weight="fill" />Your last verification wasn’t approved, usually because a photo was blurry or didn’t match. Please submit again with clear, well-lit photos.</div>
+          <div className="notice bad" role="alert"><WarningCircleIcon size={18} weight="fill" />Your last verification wasn’t approved, usually because a photo was blurry or the details didn’t match. Please submit again with clear, well-lit photos.</div>
         )}
-        <div className="steps" style={{ marginBottom: 18 }}>{['Details', 'ID card', 'Selfie'].map((s, i) => <span key={s} className={i <= step ? 'd' : ''}>{i + 1} · {s}</span>)}</div>
+        <div className="steps" style={{ marginBottom: 18 }}>{['Details', 'ID card'].map((s, i) => <span key={s} className={i <= step ? 'd' : ''}>{i + 1} · {s}</span>)}</div>
         <div className="panel" style={{ overflow: 'hidden' }}>
           <AnimatePresence mode="wait" custom={dir}>
             <motion.div key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
@@ -159,7 +153,7 @@ export function Verify() {
                 <div className="field"><label htmlFor="n">Full name (as on CNIC)</label><input id="n" className="input" autoComplete="name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
                 <div className="field"><label htmlFor="p">Phone (required)</label><input id="p" className="input" inputMode="tel" autoComplete="tel" placeholder="03xx-xxxxxxx" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
                 <div className="field"><label htmlFor="a">Area</label><input id="a" className="input" placeholder="F-7, G-11, DHA…" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} /></div>
-                <label className="check"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />I consent to ID and camera capture</label>
+                <label className="check"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />I consent to an ID check</label>
                 {why}
                 <p className="err" role="alert">{err}</p>
                 <button className="btn block" onClick={next0}>Next <ArrowRightIcon size={18} weight="bold" /></button>
@@ -186,15 +180,7 @@ export function Verify() {
                 </div>
                 {why}
                 <p className="err" role="alert">{err}</p>
-                <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" onClick={() => go(0)}>Back</button><button className="btn block" onClick={next1}>Next <ArrowRightIcon size={18} weight="bold" /></button></div>
-              </>}
-              {step === 2 && <>
-                <h2 style={{ fontSize: 40, marginBottom: 8 }}>Live <em>selfie</em></h2>
-                <p className="muted" style={{ marginBottom: 18 }}>Face the camera in good light. We match it to the photo on your card.</p>
-                <Camera facing="user" onShot={(b) => setSelfie(b)} />
-                <p className="err" role="alert">{err}</p>
-                <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" onClick={() => go(1)}>Back</button>
-                  <button className="btn block" onClick={submit} disabled={busy}>{busy ? <Spinner /> : <ShieldCheckIcon size={18} weight="fill" />}Submit</button></div>
+                <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" onClick={() => go(0)}>Back</button><button className="btn block" onClick={next1} disabled={busy}>{busy ? <Spinner /> : <ShieldCheckIcon size={18} weight="fill" />}Submit</button></div>
               </>}
             </motion.div>
           </AnimatePresence>
