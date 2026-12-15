@@ -1,9 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react'
-import { WrenchIcon, TentIcon, CameraIcon, ConfettiIcon, XIcon, SealCheckIcon, MapPinIcon } from '@phosphor-icons/react'
+import { WrenchIcon, TentIcon, CameraIcon, ConfettiIcon, XIcon, SealCheckIcon, MapPinIcon, CircleNotchIcon, WarningCircleIcon, ArrowClockwiseIcon } from '@phosphor-icons/react'
 import { gsap, isTouch, prefersReduced } from '../lib/motion'
 import { useApp } from '../context/App'
-import { pkr } from '../lib/format'
+import { isSample, pkr } from '../lib/format'
+import { useMedia } from '../lib/useMedia'
+import { CATEGORIES } from '../lib/demo'
 import type { Item } from '../lib/types'
 
 /* ---------- brand mark: the two rental arrows from her logo ---------- */
@@ -80,13 +82,26 @@ export function Cursor() {
 export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
   const { lockScroll } = useApp()
   const drag = useDragControls()
-  const mobile = typeof window !== 'undefined' && window.innerWidth <= 640
+  const mobile = useMedia('(max-width: 640px)')
+  const panel = useRef<HTMLElement>(null)
   useEffect(() => {
     lockScroll(open)
     if (!open) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // move focus into the dialog, give it back to whatever opened it on close
+    const prev = document.activeElement as HTMLElement | null
+    const t = setTimeout(() => panel.current?.querySelector<HTMLElement>('.sheet-x')?.focus(), 60)
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Tab' || !panel.current) return
+      // keep Tab inside the sheet
+      const f = panel.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')
+      if (!f.length) return
+      const first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
     window.addEventListener('keydown', k)
-    return () => { window.removeEventListener('keydown', k); lockScroll(false) }
+    return () => { clearTimeout(t); window.removeEventListener('keydown', k); lockScroll(false); prev?.focus?.() }
   }, [open, onClose, lockScroll])
   const end = (_: unknown, i: PanInfo) => { if (i.offset.y > 120 || i.velocity.y > 600) onClose() }
   return (
@@ -95,6 +110,7 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
         <>
           <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           <motion.aside
+            ref={panel}
             className="sheet"
             role="dialog"
             aria-modal="true"
@@ -124,11 +140,13 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
 /* ---------- item card with 3D tilt ---------- */
 export function ItemCard({ item, onOpen, index = 0 }: { item: Item; onOpen: (i: Item) => void; index?: number }) {
   const ref = useRef<HTMLButtonElement>(null)
+  const sample = isSample(item.id)
+  const cat = CATEGORIES[item.category_id - 1]?.name.split(' ')[0]
   const tilt = (e: React.PointerEvent) => {
     if (isTouch() || prefersReduced()) return
     const r = ref.current!.getBoundingClientRect()
     const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5
-    gsap.to(ref.current, { rotateY: px * 10, rotateX: -py * 10, y: -4, duration: 0.4, transformPerspective: 800 })
+    gsap.to(ref.current, { rotateY: px * 6, rotateX: -py * 6, y: -4, duration: 0.4, transformPerspective: 900 })
   }
   const reset = () => gsap.to(ref.current, { rotateX: 0, rotateY: 0, y: 0, duration: 0.6, ease: 'elastic.out(1,0.5)' })
   return (
@@ -137,6 +155,7 @@ export function ItemCard({ item, onOpen, index = 0 }: { item: Item; onOpen: (i: 
       layout
       className="icard"
       data-cursor="View"
+      aria-label={`${item.title}, ${pkr(item.price_per_day)} per day, pickup ${item.area}`}
       onClick={() => onOpen(item)}
       onPointerMove={tilt}
       onPointerLeave={reset}
@@ -147,22 +166,54 @@ export function ItemCard({ item, onOpen, index = 0 }: { item: Item; onOpen: (i: 
       whileTap={{ scale: 0.97 }}
     >
       <div className="icard-tile" style={{ background: CAT_TINT[(item.category_id - 1) % 4] }}>
-        {item.photos[0] ? <img src={item.photos[0]} alt="" loading="lazy" /> : <CatIcon id={item.category_id} size={44} />}
+        {item.photos[0] ? <img src={item.photos[0]} alt="" loading="lazy" decoding="async" /> : <CatIcon id={item.category_id} size={44} />}
+        <span className="icard-tag">{sample ? 'Sample' : cat}</span>
       </div>
-      <b>{item.title}</b>
-      <div className="meta">
-        <span>{pkr(item.price_per_day)}/day</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}><MapPinIcon size={14} weight="fill" />{item.area}</span>
+      <b className="icard-title">{item.title}</b>
+      <span className="icard-area"><MapPinIcon size={14} weight="fill" />{item.area}</span>
+      <div className="icard-foot">
+        <span className="icard-price">{pkr(item.price_per_day)}<small>/day</small></span>
+        {item.owner_verified && !sample && <span className="vchip" title="Lender is ID verified"><SealCheckIcon size={13} weight="fill" />Verified</span>}
       </div>
-      {item.owner_verified && <span className="vchip" style={{ alignSelf: 'flex-start', marginTop: 4 }}><SealCheckIcon size={13} weight="fill" />ID verified</span>}
     </motion.button>
   )
 }
 
-export function Empty({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+/** Skeleton shaped like an ItemCard, so the grid doesn't jump when data arrives. */
+export function CardSkeleton() {
   return (
-    <motion.div className="empty" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-      <motion.div className="ico" initial={{ rotate: -12, scale: 0.6 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>{icon}</motion.div>
+    <div className="icard sk-card" aria-hidden>
+      <div className="skeleton" style={{ aspectRatio: '4 / 3', borderRadius: 18, marginBottom: 10 }} />
+      <div className="skeleton" style={{ height: 18, width: '70%', borderRadius: 8 }} />
+      <div className="skeleton" style={{ height: 14, width: '40%', borderRadius: 8, marginTop: 6 }} />
+      <div className="skeleton" style={{ height: 20, width: '50%', borderRadius: 8, marginTop: 12 }} />
+    </div>
+  )
+}
+
+export function Spinner({ size = 18 }: { size?: number }) {
+  return <CircleNotchIcon size={size} weight="bold" className="spin" aria-hidden />
+}
+
+/** Error with a retry button, for any load that can fail. */
+export function ErrorState({ title = 'Something went wrong', message, onRetry }: { title?: string; message?: string; onRetry?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Empty icon={<WarningCircleIcon size={42} weight="fill" />} title={title} tone="bad">
+      <p className="muted" style={{ maxWidth: 420 }}>{message || 'Check your connection and try again.'}</p>
+      {onRetry && (
+        <button className="btn ghost" disabled={busy} onClick={async () => { setBusy(true); try { await onRetry() } finally { setBusy(false) } }}>
+          {busy ? <Spinner /> : <ArrowClockwiseIcon size={18} weight="bold" />}Try again
+        </button>
+      )}
+    </Empty>
+  )
+}
+
+export function Empty({ icon, title, children, tone }: { icon: ReactNode; title: string; children?: ReactNode; tone?: 'bad' }) {
+  return (
+    <motion.div className="empty" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} role={tone === 'bad' ? 'alert' : undefined}>
+      <motion.div className={`ico ${tone ?? ''}`} initial={{ rotate: -12, scale: 0.6 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 12 }}>{icon}</motion.div>
       <h2 style={{ fontSize: 34 }}>{title}</h2>
       {children}
     </motion.div>

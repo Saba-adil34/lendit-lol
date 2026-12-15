@@ -14,6 +14,10 @@ from .config import settings
 CATEGORIES = {1: "tools", 2: "outdoor", 3: "electronics", 4: "events"}
 SLUG_TO_ID = {v: k for k, v in CATEGORIES.items()}
 
+# Config key for the user's JWT. LangGraph copies plain string `configurable` values into
+# checkpoint metadata (persisted in Postgres); keys starting with "__" are skipped.
+TOKEN_KEY = "__lendit_token"
+
 # Same 40 demo items as web/src/lib/demo.ts (ids match), used when Supabase isn't configured.
 _NAMES = {
     1: ["Cordless drill", "Extension ladder", "Tile cutter", "Pressure washer", "Angle grinder", "Power generator", "Circular saw", "Wet vacuum", "Paint sprayer", "Jigsaw"],
@@ -41,14 +45,19 @@ async def current_user(authorization: str = Header(default="")) -> dict:
     if not token:
         raise HTTPException(401, "Missing token")
     if not s.supabase_on:
-        if s.allow_demo_auth:
+        if s.allow_demo_auth and token == "demo":
             return {"id": "demo", "token": token}
+        if s.allow_demo_auth:
+            raise HTTPException(401, "Invalid or expired session")
         raise HTTPException(500, "Supabase not configured")
     async with httpx.AsyncClient(timeout=8) as c:
         r = await c.get(f"{s.supabase_url}/auth/v1/user", headers={"apikey": s.supabase_anon_key, "Authorization": f"Bearer {token}"})
     if r.status_code != 200:
         raise HTTPException(401, "Invalid or expired session")
-    return {"id": r.json()["id"], "token": token}
+    uid = (r.json() or {}).get("id")
+    if not uid:
+        raise HTTPException(401, "Invalid or expired session")
+    return {"id": uid, "token": token}
 
 
 _hits: dict[str, deque] = defaultdict(deque)

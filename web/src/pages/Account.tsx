@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRightIcon, CircleNotchIcon, IdentificationCardIcon, SealCheckIcon, ClockIcon, SignOutIcon, UploadSimpleIcon, CheckIcon, XIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, WarningCircleIcon, IdentificationCardIcon, SealCheckIcon, ClockIcon, SignOutIcon, UploadSimpleIcon, CheckIcon, XIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 import * as api from '../lib/api'
-import { CNIC_RE, NUST_RE, PHONE_RE } from '../lib/format'
+import { CNIC_RE, MAX_IMAGE_BYTES, NUST_RE, PHONE_RE } from '../lib/format'
+import { useObjectUrl } from '../lib/useObjectUrl'
 import type { IdType, KycSubmission } from '../lib/types'
 import { Camera } from '../components/Camera'
-import { Empty, Mark } from '../components/ui'
+import { Empty, ErrorState, Mark, Spinner } from '../components/ui'
 import { useApp } from '../context/App'
 
 const slide = {
@@ -30,7 +31,8 @@ export function SignIn() {
   const nav = useNavigate()
   const [params] = useSearchParams()
   const [busy, setBusy] = useState(false)
-  const next = params.get('next') || '/verify'
+  const raw = params.get('next') || '/verify'
+  const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/verify'
 
   useEffect(() => { if (user) nav(next, { replace: true }) }, [user, next, nav])
 
@@ -55,7 +57,7 @@ export function SignIn() {
         <p className="muted" style={{ marginBottom: 26 }}>One tap with your Google account. No passwords, no codes.</p>
         <motion.button className="btn block" onClick={go} disabled={busy} whileTap={{ scale: 0.97 }}
           style={{ ['--bg' as string]: '#fff', ['--fg' as string]: '#1E4D3A', boxShadow: 'inset 0 0 0 1.5px rgba(30,77,58,.2)' }}>
-          {busy ? <CircleNotchIcon size={20} className="mark-spin" style={{ animationDuration: '.8s' }} /> : <GoogleG />}
+          {busy ? <Spinner size={20} /> : <GoogleG />}
           Continue with Google
         </motion.button>
         <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>
@@ -67,6 +69,16 @@ export function SignIn() {
 }
 
 /* =================== Verify (KYC) =================== */
+function CardSlot({ label, file, onPick }: { label: string; file: File | null; onPick: (f: File | null) => void }) {
+  const url = useObjectUrl(file)
+  return (
+    <label className="panel card-slot">
+      {url ? <img src={url} alt={`ID ${label.toLowerCase()}`} /> : <span><UploadSimpleIcon size={26} weight="fill" />{label}</span>}
+      <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => onPick(e.target.files?.[0] ?? null)} />
+    </label>
+  )
+}
+
 export function Verify() {
   const { user, profile, refresh, toast } = useApp()
   const nav = useNavigate()
@@ -116,7 +128,7 @@ export function Verify() {
     if (f.id_type === 'cnic' && !CNIC_RE.test(f.id_number)) return setErr('CNIC must be 13 digits: #####-#######-#')
     if (f.id_type === 'nust' && !NUST_RE.test(f.id_number)) return setErr('Enter the registration / CMS number printed on your NUST card (5–8 digits).')
     if (!front || !back) return setErr('Upload the front and back of your card.')
-    if (front.size > 8e6 || back.size > 8e6) return setErr('Max 8MB per image.')
+    if (front.size > MAX_IMAGE_BYTES || back.size > MAX_IMAGE_BYTES) return setErr('Max 8 MB per image.')
     go(2)
   }
   const submit = async () => {
@@ -135,18 +147,21 @@ export function Verify() {
     <main className="page">
       <div className="wrap" style={{ maxWidth: 560 }}>
         {head}
+        {profile?.kyc_status === 'rejected' && (
+          <div className="notice bad" role="alert"><WarningCircleIcon size={18} weight="fill" />Your last verification wasn’t approved, usually because a photo was blurry or didn’t match. Please submit again with clear, well-lit photos.</div>
+        )}
         <div className="steps" style={{ marginBottom: 18 }}>{['Details', 'ID card', 'Selfie'].map((s, i) => <span key={s} className={i <= step ? 'd' : ''}>{i + 1} · {s}</span>)}</div>
         <div className="panel" style={{ overflow: 'hidden' }}>
           <AnimatePresence mode="wait" custom={dir}>
             <motion.div key={step} custom={dir} variants={slide} initial="enter" animate="center" exit="exit" transition={{ type: 'spring', stiffness: 300, damping: 30 }}>
               {step === 0 && <>
                 <h2 style={{ fontSize: 40, marginBottom: 18 }}>Verify <em>once</em></h2>
-                <div className="field"><label htmlFor="n">Full name (as on CNIC)</label><input id="n" className="input" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
-                <div className="field"><label htmlFor="p">Phone (required)</label><input id="p" className="input" inputMode="tel" placeholder="03xx-xxxxxxx" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+                <div className="field"><label htmlFor="n">Full name (as on CNIC)</label><input id="n" className="input" autoComplete="name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></div>
+                <div className="field"><label htmlFor="p">Phone (required)</label><input id="p" className="input" inputMode="tel" autoComplete="tel" placeholder="03xx-xxxxxxx" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
                 <div className="field"><label htmlFor="a">Area</label><input id="a" className="input" placeholder="F-7, G-11, DHA…" value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} /></div>
-                <label style={{ display: 'flex', gap: 10, alignItems: 'center', margin: '6px 0 4px' }}><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />I consent to ID and camera capture</label>
+                <label className="check"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />I consent to ID and camera capture</label>
                 {why}
-                <p className="err">{err}</p>
+                <p className="err" role="alert">{err}</p>
                 <button className="btn block" onClick={next0}>Next <ArrowRightIcon size={18} weight="bold" /></button>
               </>}
               {step === 1 && <>
@@ -166,24 +181,20 @@ export function Verify() {
                   <div className="field"><label htmlFor="c">Registration / CMS number</label><input id="c" className="input" inputMode="numeric" placeholder="e.g. 412345" value={f.id_number} onChange={(e) => setF({ ...f, id_number: nustMask(e.target.value) })} /></div>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  {([['Front', front, setFront], ['Back', back, setBack]] as const).map(([l, v, set]) => (
-                    <label key={l} className="panel" style={{ padding: 0, cursor: 'pointer', aspectRatio: '1.58', display: 'grid', placeItems: 'center', overflow: 'hidden', borderStyle: 'dashed' }}>
-                      {v ? <img src={URL.createObjectURL(v)} alt={l} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <span style={{ display: 'grid', placeItems: 'center', gap: 6 }}><UploadSimpleIcon size={26} weight="fill" />{l}</span>}
-                      <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => set(e.target.files?.[0] ?? null)} />
-                    </label>
-                  ))}
+                  <CardSlot label="Front" file={front} onPick={setFront} />
+                  <CardSlot label="Back" file={back} onPick={setBack} />
                 </div>
                 {why}
-                <p className="err">{err}</p>
+                <p className="err" role="alert">{err}</p>
                 <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" onClick={() => go(0)}>Back</button><button className="btn block" onClick={next1}>Next <ArrowRightIcon size={18} weight="bold" /></button></div>
               </>}
               {step === 2 && <>
                 <h2 style={{ fontSize: 40, marginBottom: 8 }}>Live <em>selfie</em></h2>
                 <p className="muted" style={{ marginBottom: 18 }}>Face the camera in good light. We match it to the photo on your card.</p>
                 <Camera facing="user" onShot={(b) => setSelfie(b)} />
-                <p className="err">{err}</p>
+                <p className="err" role="alert">{err}</p>
                 <div style={{ display: 'flex', gap: 10 }}><button className="btn ghost" onClick={() => go(1)}>Back</button>
-                  <button className="btn block" onClick={submit} disabled={busy}>{busy ? <CircleNotchIcon size={18} className="mark-spin" style={{ animationDuration: '.8s' }} /> : <ShieldCheckIcon size={18} weight="fill" />}Submit</button></div>
+                  <button className="btn block" onClick={submit} disabled={busy}>{busy ? <Spinner /> : <ShieldCheckIcon size={18} weight="fill" />}Submit</button></div>
               </>}
             </motion.div>
           </AnimatePresence>
@@ -197,30 +208,43 @@ export function Verify() {
 export function Admin() {
   const { profile, toast } = useApp()
   const [rows, setRows] = useState<(KycSubmission & { urls: string[] })[] | null>(null)
-  const load = () => api.pendingKyc().then(setRows).catch((e) => toast(e.message, true))
-  useEffect(() => { if (profile?.is_admin) load() }, [profile]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!profile?.is_admin) return <main className="page"><div className="wrap"><Empty icon={<ShieldCheckIcon size={42} weight="fill" />} title="Admins only" /></div></main>
-  const act = async (id: string, ok: boolean) => {
-    try { await api.reviewKyc(id, ok, ok ? '' : 'Photos unclear, please resubmit'); toast(ok ? 'Approved' : 'Rejected'); load() } catch (e) { toast((e as Error).message, true) }
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  const load = useCallback(() => api.pendingKyc().then((r) => { setRows(r); setError('') }).catch((e) => setError((e as Error).message)), [])
+  useEffect(() => { if (profile?.is_admin) load() }, [profile?.is_admin, load])
+  if (!profile?.is_admin) return <main className="page"><div className="wrap"><Empty icon={<ShieldCheckIcon size={42} weight="fill" />} title="Admins only"><Link className="btn ghost" to="/">Go home</Link></Empty></div></main>
+  const act = async (r: KycSubmission, ok: boolean) => {
+    let note = ''
+    if (!ok) {
+      const n = prompt(`Reason for rejecting ${r.full_name} (they will see this):`, 'Photos unclear, please resubmit')
+      if (n === null) return
+      note = n.trim() || 'Photos unclear, please resubmit'
+    }
+    setBusy(r.id)
+    try {
+      await api.reviewKyc(r.id, ok, note)
+      toast(ok ? `${r.full_name} approved` : `${r.full_name} rejected`)
+      setRows((x) => x?.filter((y) => y.id !== r.id) ?? x)
+    } catch (e) { toast((e as Error).message, true) } finally { setBusy('') }
   }
   return (
     <main className="page"><div className="wrap">
-      <div className="page-head"><div><p className="eyebrow">Admin</p><h1>KYC <em>queue</em></h1></div></div>
-      {api.DEMO && <p className="muted">Demo mode auto-approves KYC. Connect Supabase to see real submissions.</p>}
-      {rows?.length === 0 && <Empty icon={<SealCheckIcon size={42} weight="fill" />} title="All caught up" />}
+      <div className="page-head"><div><p className="eyebrow">Admin</p><h1>KYC <em>queue</em></h1></div>{rows && <span className="chip">{rows.length} pending</span>}</div>
+      {api.DEMO && <p className="notice">Demo mode auto-approves KYC. Connect Supabase to see real submissions.</p>}
+      {error ? <ErrorState title="Couldn’t load the queue" message={error} onRetry={load} /> : !rows ? <div className="skeleton" style={{ height: 220 }} /> : rows.length === 0 && <Empty icon={<SealCheckIcon size={42} weight="fill" />} title="All caught up" />}
       <div style={{ display: 'grid', gap: 14 }}>
         <AnimatePresence>
           {rows?.map((r) => (
             <motion.div key={r.id} layout className="panel" exit={{ opacity: 0, x: 80 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <div><h3 style={{ fontSize: 24 }}>{r.full_name}</h3><p className="muted">{r.phone} · {r.id_type === 'nust' ? 'NUST ID' : 'CNIC'} ends {r.cnic_last4} · {new Date(r.created_at).toLocaleString()}</p></div>
+              <div className="bk-head">
+                <div><h3>{r.full_name}</h3><p className="muted">{r.phone} · {r.id_type === 'nust' ? 'NUST ID' : 'CNIC'} ends {r.cnic_last4} · {new Date(r.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn sm" onClick={() => act(r.id, true)}><CheckIcon size={16} weight="bold" />Approve</button>
-                  <button className="btn sm ghost" onClick={() => act(r.id, false)}><XIcon size={16} weight="bold" />Reject</button>
+                  <button className="btn sm" disabled={!!busy} onClick={() => act(r, true)}>{busy === r.id ? <Spinner size={16} /> : <CheckIcon size={16} weight="bold" />}Approve</button>
+                  <button className="btn sm ghost danger" disabled={!!busy} onClick={() => act(r, false)}><XIcon size={16} weight="bold" />Reject</button>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 14 }}>
-                {r.urls.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt={['ID front', 'ID back', 'Selfie'][i]} style={{ borderRadius: 14, aspectRatio: '1', objectFit: 'cover', width: '100%' }} /></a>)}
+              <div className="kyc-imgs">
+                {r.urls.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt={['ID front', 'ID back', 'Selfie'][i]} /><span>{['ID front', 'ID back', 'Selfie'][i]}</span></a>)}
               </div>
             </motion.div>
           ))}

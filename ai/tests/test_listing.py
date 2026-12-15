@@ -25,6 +25,7 @@ def client(monkeypatch):
     settings.cache_clear()
     monkeypatch.setenv("GROQ_API_KEY", "test")
     monkeypatch.setenv("SUPABASE_URL", "")
+    monkeypatch.setenv("ALLOW_DEMO_AUTH", "true")
     monkeypatch.setattr(listing, "vision_model", fake_vision)
     with TestClient(main.app) as c:
         yield c
@@ -66,6 +67,35 @@ def test_blocked_item_takes_reject_branch(client, monkeypatch):
     monkeypatch.setattr(listing, "vision_model", bad)
     r = client.post("/listing/draft", headers=H, files=[("photos", ("a.jpg", jpeg(), "image/jpeg"))])
     assert r.status_code == 422 and "Weapons" in r.text
+
+
+def test_bad_edits_do_not_crash(client):
+    r = client.post("/listing/draft", headers=H, files=[("photos", ("a.jpg", jpeg(), "image/jpeg"))])
+    tid = r.json()["thread_id"]
+    r2 = client.post(f"/listing/{tid}/approve", headers=H, json={"price_per_day": "abc", "deposit": 10**12, "category": ["x"]})
+    assert r2.status_code == 200, r2.text
+    out = r2.json()["listing"]
+    assert out["price_per_day"] == r.json()["draft"]["price_per_day"]
+    assert out["deposit"] == 5_000_000 and out["category"] == "tools"
+
+
+def test_token_not_persisted_in_checkpoints(client):
+    r = client.post("/listing/draft", headers=H, files=[("photos", ("a.jpg", jpeg(), "image/jpeg"))])
+    snap = main.G["listing"].get_state({"configurable": {"thread_id": r.json()["thread_id"]}})
+    assert "demo" not in [str(v) for v in snap.metadata.values()]
+
+
+def test_only_demo_token_accepted_in_demo_mode(client):
+    assert client.post("/concierge", headers={"Authorization": "Bearer anything"}, json={"message": "hi"}).status_code == 401
+
+
+def test_demo_auth_off_by_default(monkeypatch):
+    settings.cache_clear()
+    monkeypatch.delenv("ALLOW_DEMO_AUTH", raising=False)
+    try:
+        assert settings().allow_demo_auth is False
+    finally:
+        settings.cache_clear()
 
 
 def test_other_users_cannot_touch_thread(client):

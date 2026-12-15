@@ -8,6 +8,7 @@ import Landing from './pages/Landing'
 import { ScrollTrigger } from './lib/motion'
 import { DEMO } from './lib/api'
 import { PhoneGate } from './components/PhoneGate'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 const Browse = lazy(() => import('./pages/Browse'))
 const Rentals = lazy(() => import('./pages/Rentals'))
@@ -15,6 +16,17 @@ const ListItem = lazy(() => import('./pages/ListItem'))
 const SignIn = lazy(() => import('./pages/Account').then((m) => ({ default: m.SignIn })))
 const Verify = lazy(() => import('./pages/Account').then((m) => ({ default: m.Verify })))
 const Admin = lazy(() => import('./pages/Account').then((m) => ({ default: m.Admin })))
+const NotFound = lazy(() => import('./pages/NotFound'))
+
+const TITLES: Record<string, string> = {
+  '/': 'LendIt · Rent from fellow NUST students',
+  '/browse': 'Browse items · LendIt',
+  '/rentals': 'Your rentals · LendIt',
+  '/list': 'List an item · LendIt',
+  '/signin': 'Sign in · LendIt',
+  '/verify': 'Verify your ID · LendIt',
+  '/admin': 'Admin · LendIt',
+}
 
 /** Page transition: a forest panel wipes up, the new page rises out from under it. */
 function Page({ children }: { children: React.ReactNode }) {
@@ -28,6 +40,9 @@ function Page({ children }: { children: React.ReactNode }) {
         exit={{ scaleY: 0 }}
       />
       <motion.div
+        id="main"
+        tabIndex={-1}
+        style={{ outline: 'none' }}
         initial={{ y: 60, opacity: 0 }}
         animate={{ y: 0, opacity: 1, transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.25 } }}
         exit={{ y: -30, opacity: 0, transition: { duration: 0.3 } }}
@@ -45,6 +60,10 @@ function Shell() {
   const done = useCallback(() => { sessionStorage.setItem('lendit-pre', '1'); setBooted(true) }, [])
 
   useEffect(() => {
+    document.title = TITLES[loc.pathname] ?? 'Page not found · LendIt'
+  }, [loc.pathname])
+
+  useEffect(() => {
     scrollTop()
     const t = setTimeout(() => ScrollTrigger.refresh(), 900)
     return () => clearTimeout(t)
@@ -52,6 +71,7 @@ function Shell() {
 
   return (
     <>
+      <a href="#main" className="skip">Skip to content</a>
       {!booted && <Preloader onDone={done} />}
       <Nav />
       {DEMO && (
@@ -59,7 +79,8 @@ function Shell() {
       )}
       <AnimatePresence mode="wait">
         <Page key={loc.pathname}>
-          <Suspense fallback={<div className="page" />}>
+          <ErrorBoundary resetKey={loc.pathname}>
+          <Suspense fallback={<div className="page" aria-busy="true" />}>
             <Routes location={loc}>
               <Route path="/" element={<Landing ready={booted} />} />
               <Route path="/browse" element={<Browse />} />
@@ -68,9 +89,10 @@ function Shell() {
               <Route path="/signin" element={<SignIn />} />
               <Route path="/verify" element={<Verify />} />
               <Route path="/admin" element={<Admin />} />
-              <Route path="*" element={<Landing ready={booted} />} />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </ErrorBoundary>
           <Footer />
         </Page>
       </AnimatePresence>
