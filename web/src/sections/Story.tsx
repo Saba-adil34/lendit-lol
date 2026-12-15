@@ -35,7 +35,7 @@ const SCENES = [
     ),
   },
   {
-    h: <>Everyone is <em>verified.</em></>, s: 'CNIC check and a live selfie before any booking.',
+    h: <>Everyone is <em>verified.</em></>, s: 'CNIC or NUST ID check before any booking.',
     v: (
       <div className="scan">
         <div>

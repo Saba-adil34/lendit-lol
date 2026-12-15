@@ -4,7 +4,7 @@ import { gsap, useGsap, MQ } from '../lib/motion'
 
 const CARDS = [
   {
-    I: IdentificationCardIcon, t: 'ID + Live Check', p: 'CNIC and a live selfie for every owner and renter. CNIC numbers are always masked, images stay private.',
+    I: IdentificationCardIcon, t: 'ID check', p: 'CNIC or NUST card for every owner and renter. CNIC numbers are always masked, images stay private.',
     art: (
       <div style={{ textAlign: 'center' }}>
         <div style={{ width: 120, height: 120, borderRadius: '50%', background: 'rgba(245,239,227,.15)', display: 'grid', placeItems: 'center', margin: '0 auto 16px' }}>

@@ -72,7 +72,7 @@ export interface KycSubmission {
   id_type?: IdType
   front_path: string
   back_path: string
-  selfie_path: string
+  selfie_path?: string | null  // only on submissions made before the selfie step was removed
   status: 'pending' | 'approved' | 'rejected'
   created_at: string
 }
