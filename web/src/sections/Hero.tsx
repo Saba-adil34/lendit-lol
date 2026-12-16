@@ -31,12 +31,14 @@ export default function Hero({ start }: { start: boolean }) {
   // Entrance (runs once the preloader finishes)
   useGsap(root, () => {
     if (!start || !ready) return
-    const split = new SplitText('.hero-h1 .ln-in', { type: 'chars', charsClass: 'ch' })
+    const split = new SplitText('.hero-h1 .ln-txt', { type: 'chars', charsClass: 'ch' })
     const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
     tl.from('.hero-copy .eyebrow', { y: 20, opacity: 0, duration: 0.8 })
-      .from(split.chars, { yPercent: 115, rotate: 10, duration: 1.2, stagger: 0.025 }, '<0.1')
+      .from('.hero-h1 .hl-bg', { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.inOut', stagger: 0.15 }, '<0.05')
+      .from(split.chars, { yPercent: 115, rotate: 10, duration: 1.2, stagger: 0.025 }, '<0.45')
       .from('.hero-sub .m', { scale: 0, rotate: -270, duration: 1.2, ease: 'back.out(1.6)' }, '<0.3')
-      .from('.hero-sub, .hero-ctas > *', { y: 26, opacity: 0, duration: 0.9, stagger: 0.08 }, '<0.3')
+      .from('.hero-sub .sub-hl', { clipPath: 'inset(0 100% 0 0)', duration: 0.8, ease: 'expo.out', stagger: 0.12 }, '<0.3')
+      .from('.hero-ctas > *', { y: 26, opacity: 0, duration: 0.9, stagger: 0.08 }, '<0.2')
       .from('.pc', { opacity: 0, scale: 0.6, y: 80, rotate: (i) => [-14, 12, -8, 10][i], duration: 1.3, stagger: 0.09 }, '<-0.2')
       .from('.float-chip', { opacity: 0, scale: 0, duration: 0.8, stagger: 0.1, ease: 'back.out(2)' }, '<0.3')
       .from('.scroll-ind', { opacity: 0, y: 10, duration: 0.6 }, '<0.4')
@@ -118,16 +120,17 @@ export default function Hero({ start }: { start: boolean }) {
         <div className="hero-copy">
           <p className="eyebrow"><span className="dot" />NUST’s peer-to-peer rental marketplace</p>
           <h1 className="hero-h1">
-            <span className="ln"><span className="ln-in">Need something?</span></span>
-            <span className="ln"><em className="ln-in">Just Rent It!</em></span>
+            <span className="ln"><span className="ln-in"><span className="hl-bg" /><span className="ln-txt">Need something?</span></span></span>
+            <span className="ln"><em className="ln-in"><span className="hl-bg" /><span className="ln-txt">Just Rent It!</span></em></span>
           </h1>
           <p className="hero-sub">
-            <span className="brand serif" style={{ fontSize: '1.2em' }}>
-              <span className="m" style={{ display: 'inline-grid', width: '1.1em', height: '1.1em', borderRadius: '50%', background: '#1E4D3A', placeItems: 'center', verticalAlign: 'middle', marginRight: 6 }}><Mark size={14} /></span>
+            <span className="sub-hl">
+              <span className="m"><Mark size={14} color="#1E4D3A" /></span>
+              Borrow from your fellow NUST students.{' '}
+              <span className="rotator"><span className="rail" style={{ display: 'block' }}><span>Rent.</span><span>Share.</span><span>Save.</span><span>Rent.</span></span></span>
             </span>
-            Borrow from your fellow NUST students.{' '}
-            <span className="rotator"><span className="rail" style={{ display: 'block' }}><span>Rent.</span><span>Share.</span><span>Save.</span><span>Rent.</span></span></span>
-            <br />Because buying isn’t the only option.
+            <br />
+            <span className="sub-hl">Because buying isn’t the only option.</span>
           </p>
           <div className="hero-ctas">
             <Magnetic><Link to="/browse" className="btn" data-cursor="Go">Start browsing <ArrowRightIcon size={18} weight="bold" /></Link></Magnetic>
